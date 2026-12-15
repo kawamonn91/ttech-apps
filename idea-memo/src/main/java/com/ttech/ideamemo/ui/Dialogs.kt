@@ -32,13 +32,7 @@ import java.util.UUID
 
 @Composable
 fun ConfirmDialog(title: String, message: String, confirmLabel: String, onConfirm: () -> Unit, onDismiss: () -> Unit) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(title) },
-        text = { Text(message) },
-        confirmButton = { TextButton(onClick = onConfirm) { Text(confirmLabel, color = MaterialTheme.colorScheme.error) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("キャンセル") } },
-    )
+    com.ttech.common.ui.ConfirmDialog(title, message, confirmLabel, onConfirm, onDismiss)
 }
 
 @Composable
