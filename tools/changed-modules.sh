@@ -19,7 +19,7 @@ decide() {
     [ -z "$f" ] && continue
     top="${f%%/*}"
     case "$top" in
-      common | gradle | build.gradle.kts | settings.gradle.kts | gradle.properties | gradlew | gradlew.bat | .github | tools) all=1 ;;
+      common | build-logic | gradle | build.gradle.kts | settings.gradle.kts | gradle.properties | gradlew | gradlew.bat | .github | tools) all=1 ;;
       track-common) out+=" track-common $(users_of track-common | tr '\n' ' ')" ;;
       *) [[ "$mods" == *" $top "* ]] && out+=" $top" ;;
     esac
