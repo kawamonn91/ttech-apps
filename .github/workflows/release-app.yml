@@ -1,4 +1,4 @@
-# CD（AGENTS.md の「リリース」）。アプリ名/v版 のタグ（weight-log/v2.0.2 など）を push するか、auto-release.yml から呼ばれると、
+# CD（AGENTS.md の「リリース」）。アプリ名/v版 のタグ（navi/v1.2.0 など）を push するか、auto-release.yml から呼ばれると、
 # 署名済みのリリース版を作って GitHub Releases に置く。auto-release.yml から呼ばれたときは、APK の検査結果と更新内容を
 # auto-publish.json として置き、raspi1 の auto-publish-apps.sh（T-tech Store 側）がストアへ公開する。
 name: release-app
@@ -79,7 +79,6 @@ jobs:
               fi
               project=.; module="$app"; build_file="$app/build.gradle.kts"; apk_name="$app"
               case "$app" in
-                attendance-count) cert=3d3e6ae01590cd48031fd35fc7e9c3197605cbb3d5aac2b5a6e5e060bd83fa0b ;;
                 bike-navi) cert=8645866e9359f2e0440d48e7cf4b8def01440c553aca036c811e72d67969ecac ;;
                 drive-record) cert=892cbf4aafffcb8797479ef34ffb418d7183b61eae15ae420d4b629c29ac13e1 ;;
                 idea-memo) cert=bc00d062b5c8729de946917bc3c81f7cb8dedd2b956b937aed0fc98fdbd1e1e1 ;;
@@ -87,7 +86,6 @@ jobs:
                 run-tracker) cert=ecf2332d13640b0c1b9c21939dcebab7a5054934dfe2e916fb2bbf389991f20e ;;
                 travel-wishlist) cert=d45299b1eec9f682f66c5a07a14781bb44eb932d455c68b44240aa1bed93bbb9 ;;
                 trip-shiori) cert=74a15b15d71b2af6a02169b747c6b24b407f3836e26df7a196fd7a2967cfc30b ;;
-                weight-log) cert=1922aa8d633646f9a356517c196817d93f0456f6b6daad0b5e2532eb3b1e63b6 ;;
                 *) echo "::error::$app の証明書（SHA-256）がワークフローにありません（AGENTS.md の「アプリを足したとき」）"; exit 1 ;;
               esac ;;
           esac
@@ -98,7 +96,7 @@ jobs:
             echo "::error::タグ（$tag）が $build_file の versionName（$version）と合いません"
             exit 1
           fi
-          # 鍵の名前: SIGNING_ + 大文字にして - を _ にしたもの（weight-log → SIGNING_WEIGHT_LOG）
+          # 鍵の名前: SIGNING_ + 大文字にして - を _ にしたもの（bike-navi → SIGNING_BIKE_NAVI）
           secret="SIGNING_$(echo "$app" | tr 'a-z-' 'A-Z_')"
           {
             echo "app=$app"

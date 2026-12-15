@@ -5,7 +5,7 @@
 #
 # 使い方（リポジトリの直下で）:
 #   bash tools/set-release-secrets.sh                 # 全部（settings.gradle.kts に include したアプリ）
-#   bash tools/set-release-secrets.sh weight-log navi # 指定したものだけ
+#   bash tools/set-release-secrets.sh navi bike-navi # 指定したものだけ
 set -euo pipefail
 
 repo="${REPO:-kawamonn91/ttech-apps}"

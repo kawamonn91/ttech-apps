@@ -28,10 +28,10 @@ decide() {
 }
 
 if [ "${1:-}" = "--self-test" ]; then
-  got="$(printf 'weight-log/src/a.kt\nweight-log/build.gradle.kts\n' | decide | tr '\n' ' ')"
-  [ "$got" = "weight-log " ] || { echo "self-test 失敗（アプリだけ）: $got"; exit 1; }
+  got="$(printf 'idea-memo/src/a.kt\nidea-memo/build.gradle.kts\n' | decide | tr '\n' ' ')"
+  [ "$got" = "idea-memo " ] || { echo "self-test 失敗（アプリだけ）: $got"; exit 1; }
   got="$(printf 'track-common/src/x.kt\n' | decide | tr '\n' ' ')"
-  [[ "$got" == *"track-common"* && "$got" == *"navi"* && "$got" != *"weight-log"* ]] || { echo "self-test 失敗（track-common）: $got"; exit 1; }
+  [[ "$got" == *"track-common"* && "$got" == *"navi"* && "$got" != *"idea-memo"* ]] || { echo "self-test 失敗（track-common）: $got"; exit 1; }
   got="$(printf 'common/src/x.kt\n' | decide | wc -l)"
   [ "$got" = "$(modules | wc -l)" ] || { echo "self-test 失敗（common は全部）: $got"; exit 1; }
   got="$(printf 'README.md\n' | decide | wc -l)"

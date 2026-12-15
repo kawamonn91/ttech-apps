@@ -6,7 +6,7 @@ T-tech Store で配布する、端末の中で完結する小さな Android ア�
 
 - アプリ1本 = ルート直下の1フォルダ（`settings.gradle.kts` に include）。パッケージは `com.ttech.<ハイフン除去名>`
 - `common/`（テーマ・共有・更新確認）と `track-common/`（走行記録の共通処理）は共通部品
-- Gradle はルートで実行（`./gradlew :weight-log:assembleDebug`）。JDK 17・compileSdk 37
+- Gradle はルートで実行（`./gradlew :navi:assembleDebug`）。JDK 17・compileSdk 37
 
 ## CI（`.github/workflows/ci.yml`、ジョブ `build`）
 
