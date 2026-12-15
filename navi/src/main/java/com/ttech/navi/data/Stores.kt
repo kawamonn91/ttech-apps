@@ -71,22 +71,31 @@ private val Context.recentDataStore: DataStore<Preferences> by preferencesDataSt
 class RecentPlaces(context: Context) {
     private val store = context.applicationContext.recentDataStore
     private val key = stringPreferencesKey("places")
+    private val corruptKey = stringPreferencesKey("places_corrupt")
     private val serializer = ListSerializer(Place.serializer())
 
-    val places: Flow<List<Place>> = store.data.map { p -> decode(p[key]) }
+    val places: Flow<List<Place>> = store.data.map { p -> decodeOrNull(p[key]) ?: emptyList() }
 
-    private fun decode(text: String?): List<Place> =
-        text?.let { runCatching { NaviJson.decodeFromString(serializer, it) }.getOrNull() } ?: emptyList()
+    private fun decodeOrNull(text: String?): List<Place>? =
+        text?.let { runCatching { NaviJson.decodeFromString(serializer, it) }.getOrNull() }
+
+    private fun decodeAndBackup(p: androidx.datastore.preferences.core.MutablePreferences): List<Place> {
+        val raw = p[key] ?: return emptyList()
+        return decodeOrNull(raw) ?: run {
+            p[corruptKey] = raw
+            emptyList()
+        }
+    }
 
     suspend fun add(place: Place) {
         store.edit { p ->
-            val list = decode(p[key]).filterNot { it.name == place.name && kotlin.math.abs(it.lat - place.lat) < 0.001 && kotlin.math.abs(it.lon - place.lon) < 0.001 }
+            val list = decodeAndBackup(p).filterNot { it.name == place.name && kotlin.math.abs(it.lat - place.lat) < 0.001 && kotlin.math.abs(it.lon - place.lon) < 0.001 }
             p[key] = NaviJson.encodeToString(serializer, (listOf(place) + list).take(MAX))
         }
     }
 
     suspend fun remove(place: Place) {
-        store.edit { p -> p[key] = NaviJson.encodeToString(serializer, decode(p[key]).filterNot { it == place }) }
+        store.edit { p -> p[key] = NaviJson.encodeToString(serializer, decodeAndBackup(p).filterNot { it == place }) }
     }
 
     suspend fun clear() {

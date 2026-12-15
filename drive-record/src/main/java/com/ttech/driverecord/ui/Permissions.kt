@@ -21,6 +21,7 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import com.ttech.driverecord.recording.Notifications
+import com.ttech.track.ui.TrackPermissions
 
 /** 記録に必要な権限・設定の状況 */
 data class PermState(
@@ -39,13 +40,12 @@ data class PermState(
 }
 
 fun readPermState(context: Context): PermState {
-    fun granted(p: String) = ContextCompat.checkSelfPermission(context, p) == PackageManager.PERMISSION_GRANTED
-    val lm = context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
+    val base = TrackPermissions.readBaseState(context)
     return PermState(
-        location = granted(Manifest.permission.ACCESS_FINE_LOCATION),
-        background = Build.VERSION.SDK_INT < 29 || granted(Manifest.permission.ACCESS_BACKGROUND_LOCATION),
-        notifications = Build.VERSION.SDK_INT < 33 || granted(Manifest.permission.POST_NOTIFICATIONS),
-        gpsOn = runCatching { lm.isProviderEnabled(LocationManager.GPS_PROVIDER) }.getOrDefault(false),
+        location = base.location,
+        background = base.background,
+        notifications = base.notifications,
+        gpsOn = base.gpsOn,
         fullScreenLaunch = Notifications.canLaunchFullScreen(context),
     )
 }
@@ -76,25 +76,12 @@ fun rememberPermissionActions(onResult: (PermState) -> Unit): PermissionActions 
         onResult(readPermState(context))
     }
     return PermissionActions(
-        requestLocation = {
-            val perms = buildList {
-                add(Manifest.permission.ACCESS_FINE_LOCATION)
-                add(Manifest.permission.ACCESS_COARSE_LOCATION)
-                if (Build.VERSION.SDK_INT >= 33) add(Manifest.permission.POST_NOTIFICATIONS)
-            }
-            locationLauncher.launch(perms.toTypedArray())
-        },
+        requestLocation = { locationLauncher.launch(TrackPermissions.locationRequestPermissions()) },
         requestBackground = {
             if (Build.VERSION.SDK_INT >= 29) backgroundLauncher.launch(Manifest.permission.ACCESS_BACKGROUND_LOCATION)
         },
-        openAppSettings = {
-            context.startActivity(
-                Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-            )
-        },
-        openLocationSettings = {
-            context.startActivity(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-        },
+        openAppSettings = { TrackPermissions.openAppSettings(context) },
+        openLocationSettings = { TrackPermissions.openLocationSettings(context) },
         openFullScreenIntentSettings = {
             if (Build.VERSION.SDK_INT >= 34) {
                 context.startActivity(
