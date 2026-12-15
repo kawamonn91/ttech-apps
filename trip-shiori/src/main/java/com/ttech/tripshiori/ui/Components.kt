@@ -34,20 +34,7 @@ fun ItemKind.icon(): ImageVector = when (this) {
 /** 何も無いときの案内 */
 @Composable
 fun EmptyMessage(title: String, body: String, modifier: Modifier = Modifier, actions: @Composable () -> Unit = {}) {
-    Column(
-        modifier.fillMaxWidth().padding(32.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Text(title, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
-        Text(
-            body,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-        )
-        actions()
-    }
+    com.ttech.common.ui.EmptyMessage(title, body, modifier, actions)
 }
 
 @Composable
