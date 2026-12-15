@@ -1,0 +1,77 @@
+# CI。PR で変わったアプリだけを単体テスト・ビルドする（共通部品や Gradle の設定が変わったときは全部）。
+# 公開リポジトリなので、秘密の値・内部情報の混入とアクションの SHA 固定も毎回確かめる。
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: リポジトリの規約（秘密の値・内部情報・SHA 固定・実行権限）
+        env:
+          GUARD_BASE_REF: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || 'HEAD~1' }}
+        run: |
+          python3 .github/scripts/repo-guard.py --self-test
+          python3 .github/scripts/repo-guard.py --check-actions-sha --check-secrets --public-repo \
+            --check-agents-max-chars 2500 --check-exec gradlew tools/set-release-secrets.sh
+          bash tools/changed-modules.sh --self-test
+
+      - name: 変わったアプリを調べる
+        id: changes
+        env:
+          BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          tasks="$(bash tools/changed-modules.sh "$BASE" | awk '{printf ":%s:testDebugUnitTest :%s:assembleDebug ", $1, $1}')"
+          echo "対象: ${tasks:-（なし）}"
+          echo "tasks=$tasks" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
+        if: steps.changes.outputs.tasks != ''
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@3f5f9adaf7d9fecd50b5935e54106014257a94e6 # v6.4.0
+        if: steps.changes.outputs.tasks != ''
+
+      # setup-android は使わず、ランナーにある素の sdkmanager を使う（compileSdk 37 の別名フォルダも作る）
+      - name: Android SDK（compileSdk 37）の準備
+        if: steps.changes.outputs.tasks != ''
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" "build-tools;37.0.0"
+          [ -d "$ANDROID_HOME/platforms/android-37" ] || cp -r "$ANDROID_HOME/platforms/android-37.0" "$ANDROID_HOME/platforms/android-37"
+
+      - name: 単体テストとビルド
+        if: steps.changes.outputs.tasks != ''
+        env:
+          TASKS: ${{ steps.changes.outputs.tasks }}
+        run: |
+          # shellcheck disable=SC2086
+          ./gradlew $TASKS --max-workers=2 --console=plain
+
+      - name: テスト結果（失敗時）
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: test-reports
+          path: "*/build/reports/tests/"
+          if-no-files-found: ignore
