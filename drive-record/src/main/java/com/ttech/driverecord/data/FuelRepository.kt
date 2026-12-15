@@ -36,8 +36,15 @@ class FuelRepository(private val file: File) {
         refresh()
     }
 
-    private fun read(): List<FuelEntry> =
-        file.takeIf { it.exists() }?.let { runCatching { DriveJson.decodeFromString<List<FuelEntry>>(it.readText()) }.getOrNull() } ?: emptyList()
+    private fun read(): List<FuelEntry> {
+        if (!file.exists()) return emptyList()
+        return try {
+            DriveJson.decodeFromString<List<FuelEntry>>(file.readText())
+        } catch (_: Exception) {
+            runCatching { file.renameTo(File(file.parentFile, "${file.name}.corrupt-${System.currentTimeMillis()}")) }
+            emptyList()
+        }
+    }
 
     /** 書きかけで壊れないよう、別のファイルに書いてから置き換える */
     private fun write(list: List<FuelEntry>) {

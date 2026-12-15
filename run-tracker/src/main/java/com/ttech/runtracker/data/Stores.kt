@@ -109,10 +109,16 @@ class BodyRepository(private val file: File) {
     /** 新しい順 */
     val entries: StateFlow<List<WeightEntry>> = _entries.asStateFlow()
 
-    private fun read(): List<WeightEntry> = runCatching {
-        if (!file.exists()) emptyList()
-        else RunJson.decodeFromString(ListSerializer(WeightEntry.serializer()), file.readText())
-    }.getOrDefault(emptyList()).sortedByDescending { it.timeMs }
+    private fun read(): List<WeightEntry> {
+        if (!file.exists()) return emptyList()
+        val list = try {
+            RunJson.decodeFromString(ListSerializer(WeightEntry.serializer()), file.readText())
+        } catch (_: Exception) {
+            runCatching { file.renameTo(File(file.parentFile, "${file.name}.corrupt-${System.currentTimeMillis()}")) }
+            emptyList()
+        }
+        return list.sortedByDescending { it.timeMs }
+    }
 
     private fun write(list: List<WeightEntry>) {
         val tmp = File(file.parentFile, file.name + ".tmp")

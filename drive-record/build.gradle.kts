@@ -7,8 +7,8 @@ android {
 
     defaultConfig {
         applicationId = "com.ttech.driverecord"
-        versionCode = 8
-        versionName = "1.4.0"
+        versionCode = 9
+        versionName = "1.4.1"
     }
 }
 

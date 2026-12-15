@@ -7,8 +7,8 @@ android {
 
     defaultConfig {
         applicationId = "com.ttech.navi"
-        versionCode = 9
-        versionName = "1.5.2"
+        versionCode = 10
+        versionName = "1.5.3"
     }
 }
 
