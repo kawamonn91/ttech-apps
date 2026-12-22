@@ -349,6 +349,92 @@ class DriveRecorderTest {
         assertTrue(r.finish(minDistanceM = 300)!!.carBreaks.isEmpty())
     }
 
+    /** つながって20秒後に動き出し、[until]秒まで10m/秒で走り続ける(切れたあとも動く = 降りて別の移動をした想定) */
+    private fun drive(r: DriveRecorder, from: Int, until: Int) {
+        for (i in from..until) r.onPoint(p(i))
+    }
+
+    @Test
+    fun `自動記録の時間は、つながってから切れるまで。待機中の点と時間は含めない`() {
+        val t0 = now
+        val r = recorder()
+        val id = r.start(Trigger.ANDROID_AUTO)
+        drive(r, 20, 100)
+        r.onDisconnected(t0 + 100_000)
+        r.onDisconnected(t0 + 105_000) // 同じ通知が続いても、最初に切れた時刻のまま
+        drive(r, 101, 160)
+        assertEquals(100_000L, r.live()!!.elapsedMs(t0 + 160_000)) // 記録中の経過時間も止まる
+        val s = r.finish(minDistanceM = 300)!!
+        assertEquals(100_000L, s.durationMs)
+        assertEquals(100_000L, s.connectedMs)
+        assertEquals(t0, s.startTimeMs)
+        assertEquals(t0 + 100_000, s.endTimeMs)
+        assertEquals(800.0, s.distanceM, 10.0)
+        assertEquals(80_000L, s.movingMs)
+        assertEquals(t0 + 100_000, files.readTrack(id).last().timeMs)
+        // 詳細画面で統計を作り直しても、同じ時間になる
+        assertEquals(100_000L, DriveStatsCalculator.compute(files.readTrack(id), s.carBreaks, s.connectedMs).durationMs)
+    }
+
+    @Test
+    fun `途中で切れて再接続したら、切れていた間は時間に含めず、距離と点は残す`() {
+        val t0 = now
+        val r = recorder()
+        r.start(Trigger.ANDROID_AUTO)
+        drive(r, 0, 50)
+        r.onDisconnected(t0 + 50_000)
+        drive(r, 51, 60)
+        r.addBreak(t0 + 50_000, t0 + 60_000)
+        drive(r, 61, 100)
+        assertEquals(90_000L, r.live()!!.elapsedMs(t0 + 100_000))
+        r.onDisconnected(t0 + 100_000)
+        val s = r.finish(minDistanceM = 300)!!
+        assertEquals(90_000L, s.durationMs)
+        assertEquals(90_000L, s.movingMs)
+        assertEquals(1000.0, s.distanceM, 10.0)
+        assertEquals(10.0, s.avgMovingSpeedMps, 0.1)
+    }
+
+    @Test
+    fun `つながったまま手で止めたら、止めた時刻までを時間にする`() {
+        val t0 = now
+        val r = recorder()
+        r.start(Trigger.ANDROID_AUTO)
+        drive(r, 0, 60)
+        now = t0 + 70_000
+        assertEquals(70_000L, r.finish(minDistanceM = 300)!!.durationMs)
+    }
+
+    @Test
+    fun `手動の記録は、Android Autoが切れても切り取らない`() {
+        val t0 = now
+        val r = recorder()
+        r.start(Trigger.MANUAL)
+        drive(r, 0, 60)
+        r.onDisconnected(t0 + 30_000)
+        val s = r.finish(minDistanceM = 300)!!
+        assertEquals(61, s.pointCount)
+        assertEquals(60_000L, s.durationMs)
+        assertNull(s.connectedMs)
+    }
+
+    @Test
+    fun `再接続を待つ間にアプリが終了しても、復旧した記録は切れた時点で終わる`() {
+        val t0 = now
+        val r = recorder()
+        r.start(Trigger.ANDROID_AUTO)
+        drive(r, 0, 40)
+        r.addBreak(t0 + 20_000, t0 + 25_000)
+        drive(r, 41, 60)
+        r.onDisconnected(t0 + 60_000)
+        drive(r, 61, 90)
+        val s = DriveRecorder.recover(files, minDistanceM = 300).single()
+        assertEquals(55_000L, s.durationMs)
+        assertEquals(t0 + 60_000, s.endTimeMs)
+        assertEquals(61, s.pointCount)
+        assertEquals(1, s.carBreaks.size)
+    }
+
     @Test
     fun `記録が長くなってからの飛びは、続いても基準を取り直さない`() {
         val r = recorder()
@@ -439,8 +525,8 @@ class DriveIdleTrimTest {
             val files = TrackFiles(dir)
             val now = 1_790_000_000_000L
             val r = DriveRecorder(files, clock = { now })
-            val id = r.start(Trigger.ANDROID_AUTO)
-            // 走行60秒(約600m)のあと、止まったまま90秒(車を降りたが Android Auto はまだ切れていない)
+            val id = r.start(Trigger.MANUAL)
+            // 走行60秒(約600m)のあと、止まったまま90秒
             var lat = 35.0
             for (i in 0..59) {
                 lat += 10.0 / 111_195.08

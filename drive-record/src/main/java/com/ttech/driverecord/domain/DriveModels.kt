@@ -67,6 +67,10 @@ data class DriveSummary(
     val finished: Boolean = false,
     /** Android Auto の切断・再接続から検知した休憩の区間。詳細画面で統計を作り直すときに使う */
     val carBreaks: List<CarBreakSpan> = emptyList(),
+    /** Android Auto につながっていた時間(途中で切れていた間は除く)。手動の記録と、1.4.1 以前の記録では null */
+    val connectedMs: Long? = null,
+    /** 記録中に Android Auto が切れた時刻。待機中にアプリが終了しても、復旧のときに切れた時点で終えられるように残す */
+    val disconnectedAtMs: Long? = null,
 ) {
     /** 記録開始からのおおよその経過(記録中の画面用) */
     val startLatLon: LatLon get() = LatLon(startLat, startLon)

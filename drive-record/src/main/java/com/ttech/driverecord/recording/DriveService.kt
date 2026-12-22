@@ -43,7 +43,7 @@ import kotlinx.coroutines.withContext
  * このアプリの心臓部。
  *  - 待機: Android Auto の接続を見張る(小さな常駐の通知が出る)
  *  - 記録: つながったら(または手動で始めたら)GPSを1秒ごとに受け取って、ファイルに記録する
- *  - 終了: 切れて待機時間が過ぎたら(または手動で止めたら)、統計を計算し、地名と地図の画像を作る
+ *  - 終了: 切れて待機時間が過ぎたら(または手動で止めたら)、切れた時点までを記録にして統計を計算し、地名と地図の画像を作る
  */
 class DriveService : Service(), GpsTracker.Listener {
     private val handler = Handler(Looper.getMainLooper())
@@ -98,13 +98,7 @@ class DriveService : Service(), GpsTracker.Listener {
                 if (!s.autoRecord && !controller.isRecording) stopSelf()
             }
         }
-        carMonitor = CarConnectionMonitor(this) { connected ->
-            DriveState.carConnected.value = connected
-            if (launchEdge.onConnected(connected) && settings.autoLaunchApp) {
-                Notifications.launchApp(this)
-            }
-            controller.onCarConnection(connected, System.currentTimeMillis())?.let(::execute)
-        }.also { it.start() }
+        carMonitor = CarConnectionMonitor(this, ::onCarConnection).also { it.start() }
         handler.postDelayed(ticker, TICK_MS)
     }
 
@@ -114,15 +108,22 @@ class DriveService : Service(), GpsTracker.Listener {
             ACTION_STOP -> controller.manualStop()?.let(::execute)
             // 開発用: Android Auto の接続を模擬する(デバッグビルドだけ)
             ACTION_DEBUG_CAR -> if (BuildConfig.DEBUG) {
-                val connected = intent.getBooleanExtra(EXTRA_CONNECTED, false)
-                DriveState.carConnected.value = connected
-                if (launchEdge.onConnected(connected) && settings.autoLaunchApp) {
-                    Notifications.launchApp(this)
-                }
-                controller.onCarConnection(connected, System.currentTimeMillis())?.let(::execute)
+                onCarConnection(intent.getBooleanExtra(EXTRA_CONNECTED, false))
             }
         }
         return START_STICKY
+    }
+
+    private fun onCarConnection(connected: Boolean) {
+        val now = System.currentTimeMillis()
+        DriveState.carConnected.value = connected
+        if (launchEdge.onConnected(connected) && settings.autoLaunchApp) {
+            Notifications.launchApp(this)
+        }
+        // 待機時間が0だと、すぐ下で記録を終えるので、先に切れた時刻を伝える
+        if (!connected) recorder.onDisconnected(now)
+        controller.onCarConnection(connected, now)?.let(::execute)
+        publish()
     }
 
     private fun execute(command: DriveCommand) {
