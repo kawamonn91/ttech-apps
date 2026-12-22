@@ -48,6 +48,7 @@ import com.ttech.driverecord.DriveState
 import com.ttech.driverecord.domain.DailyDriveSummary
 import com.ttech.driverecord.domain.DriveSettings
 import com.ttech.driverecord.domain.DriveSummary
+import com.ttech.driverecord.domain.FuelCalc
 import com.ttech.driverecord.domain.LiveDrive
 import com.ttech.driverecord.domain.Trigger
 import com.ttech.driverecord.domain.dailySummaries
@@ -56,8 +57,10 @@ import com.ttech.track.domain.Format
 import java.time.Instant
 import java.time.YearMonth
 import java.time.ZoneId
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 private enum class HomeViewMode { ByDrive, ByDay }
 
@@ -67,6 +70,7 @@ fun HomeScreen(container: DriveContainer, onOpen: (String) -> Unit, onSettings: 
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val drives by container.repository.drives.collectAsState()
+    val fuelEntries by container.fuel.entries.collectAsState()
     val settings by container.settings.settings.collectAsState(initial = DriveSettings())
     val live by DriveState.live.collectAsState()
     val car by DriveState.carConnected.collectAsState()
@@ -86,6 +90,11 @@ fun HomeScreen(container: DriveContainer, onOpen: (String) -> Unit, onSettings: 
         for (d in drives.filter { !container.files.hasImage(it.id) }.take(30)) {
             if (container.images.ensure(d, container.repository.track(d.id), settings.mapStyleDark)) imageVersion++
         }
+    }
+
+    // 前回の給油からの距離。給油がドライブの途中なら点のファイルを読むので、裏で計算する
+    val sinceRefuelM by produceState<Double?>(null, fuelEntries, drives) {
+        value = withContext(Dispatchers.IO) { FuelCalc.distanceSinceLast(fuelEntries, drives, container.files::readTrack) }
     }
 
     val grouped = remember(drives) { drives.groupBy { Format.dayKey(it.startTimeMs) }.toList() }
@@ -125,7 +134,7 @@ fun HomeScreen(container: DriveContainer, onOpen: (String) -> Unit, onSettings: 
         item {
             val month = YearMonth.now(zone)
             val thisMonth = drives.filter { YearMonth.from(Instant.ofEpochMilli(it.startTimeMs).atZone(zone)) == month }
-            if (thisMonth.isNotEmpty()) MonthSummary(thisMonth)
+            if (thisMonth.isNotEmpty() || sinceRefuelM != null) MonthSummary(thisMonth, sinceRefuelM)
         }
         if (drives.isEmpty()) {
             item {
@@ -280,13 +289,16 @@ private fun LivePanel(live: LiveDrive, onStop: () -> Unit) {
     }
 }
 
+/** 今月の合計と、前回の給油からの距離([sinceRefuelM]。給油の記録が無ければ null) */
 @Composable
-private fun MonthSummary(list: List<DriveSummary>) {
+private fun MonthSummary(list: List<DriveSummary>, sinceRefuelM: Double?) {
     Card(Modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-            StatTile("今月の距離", Format.distance(list.sumOf { it.distanceM }))
-            StatTile("回数", "${list.size}回")
-            StatTile("運転時間", Format.duration(list.sumOf { it.durationMs }))
+            // 4つを1列に収めるため、数字を小さめにする
+            StatTile("今月の距離", Format.distance(list.sumOf { it.distanceM }), valueSize = 16.sp)
+            StatTile("回数", "${list.size}回", valueSize = 16.sp)
+            StatTile("運転時間", Format.duration(list.sumOf { it.durationMs }), valueSize = 16.sp)
+            StatTile("給油後の距離", sinceRefuelM?.let { Format.distance(it) } ?: "-", valueSize = 16.sp)
         }
     }
 }

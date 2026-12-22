@@ -75,7 +75,7 @@ fun FuelScreen(container: DriveContainer, onBack: () -> Unit) {
             val intervals = FuelCalc.intervals(entries, between)
             FuelView(
                 intervals = intervals,
-                sinceLastM = entries.firstOrNull()?.let { between(it.timeMs, Long.MAX_VALUE) },
+                sinceLastM = FuelCalc.distanceSinceLast(entries, drives, container.files::readTrack),
                 averageKmPerL = FuelCalc.averageKmPerLiter(intervals),
             )
         }

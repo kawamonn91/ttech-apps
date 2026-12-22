@@ -106,6 +106,15 @@ class FuelCalcTest {
     }
 
     @Test
+    fun `前回の給油からの距離は、最後の給油より後のドライブだけを足す`() {
+        val drives = listOf(drive("a", 1_000, 2_000, 10_000.0), drive("b", 3_000, 4_000, 5_000.0), drive("c", 6_000, 7_000, 7_000.0))
+        // 継ぎ足しも給油として数え、並び順には頼らない
+        val entries = listOf(fuel(500, 30.0), fuel(2_500, 5.0, full = false))
+        assertEquals(12_000.0, FuelCalc.distanceSinceLast(entries, drives) { error("点は読まない") }!!, 1e-9)
+        assertNull(FuelCalc.distanceSinceLast(emptyList(), drives) { error("点は読まない") })
+    }
+
+    @Test
     fun `保存形式は読み書きで変わらない`() {
         val e = FuelEntry(id = "1", timeMs = 1, liters = 32.5, pricePerLiter = 168.0, lat = 35.1, lon = 139.2, placeLabel = "会津若松市", fullTank = false)
         val list = DriveJson.decodeFromString<List<FuelEntry>>(DriveJson.encodeToString(listOf(e)))
