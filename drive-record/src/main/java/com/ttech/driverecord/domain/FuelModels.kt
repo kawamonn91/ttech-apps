@@ -81,6 +81,10 @@ object FuelCalc {
         }.reversed()
     }
 
+    /** 最後の給油(継ぎ足しを含む)から今までに走った距離(m)。給油の記録が無ければ null */
+    fun distanceSinceLast(entries: List<FuelEntry>, drives: List<DriveSummary>, track: (String) -> List<TrackPoint>): Double? =
+        entries.maxOfOrNull { it.timeMs }?.let { distanceBetween(drives, it, Long.MAX_VALUE, track) }
+
     /** 満タンから満タンまでの区間をまとめた、平均燃費(km/L)。走った距離の合計 ÷ 入れた量の合計 */
     fun averageKmPerLiter(intervals: List<FuelInterval>): Double? {
         val valid = intervals.mapNotNull { it.span }.filter { it.distanceM > 0 && it.liters > 0 }
