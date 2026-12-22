@@ -11,6 +11,10 @@ import kotlinx.serialization.Serializable
 @Serializable
 data class CarBreakSpan(val startMs: Long, val endMs: Long)
 
+/** Android Auto につながっていた時間。つながってから([startMs])最後に切れるまで([endMs])のうち、途中で切れていた間を除く */
+fun connectedDurationMs(startMs: Long, endMs: Long, breaks: List<CarBreakSpan>): Long =
+    (endMs - startMs - breaks.sumOf { it.endMs - it.startMs }).coerceAtLeast(0)
+
 /** 信号待ちなどで止まった場所。出発前・到着後の停止は含めない */
 data class StopInfo(val startMs: Long, val durationMs: Long, val lat: Double, val lon: Double, private val isCarBreak: Boolean = false) {
     /**
@@ -48,8 +52,9 @@ data class DriveEvent(
 data class DriveStats(
     val startTimeMs: Long,
     val endTimeMs: Long,
+    /** 記録の時間。Android Auto の自動記録では、つながっていた時間 */
     val durationMs: Long,
-    /** 動いていた時間(時速3.6km以上)。信号待ちなどは含まない */
+    /** 動いていた時間(時速3.6km以上)。信号待ちなどは含まない。自動記録では、Android Auto が切れていた間も含まない */
     val movingMs: Long,
     val distanceM: Double,
     /** 動いていた間の平均速度(m/s) */
@@ -103,7 +108,10 @@ object DriveStatsCalculator {
     /** 停止中の測位のぶれ(位置が数mふらつく)で距離が積み上がらないようにするための最小値(m) */
     private const val JITTER_FLOOR_M = 3.0
 
-    fun compute(points: List<TrackPoint>, carBreaks: List<CarBreakSpan> = emptyList()): DriveStats {
+    /**
+     * @param connectedMs Android Auto につながっていた時間。渡すと、点の時刻の差ではなく、これを記録の時間にする
+     */
+    fun compute(points: List<TrackPoint>, carBreaks: List<CarBreakSpan> = emptyList(), connectedMs: Long? = null): DriveStats {
         if (points.isEmpty()) {
             return DriveStats(0, 0, 0, 0, 0.0, 0.0, 0.0, 0.0, 0.0, null, null, emptyList(), emptyList(), 0, 0, null, List(6) { 0L })
         }
@@ -113,6 +121,7 @@ object DriveStatsCalculator {
 
         var distance = 0.0
         var movingMs = 0L
+        var movingInBreaksMs = 0L
         var gaps = 0
         val bands = LongArray(6)
         for (i in 1 until n) {
@@ -129,11 +138,17 @@ object DriveStatsCalculator {
             if (!jitter) distance += d
 
             val segSpeed = if (isGap) d / dtSec else (speeds[i] + speeds[i - 1]) / 2
-            if (segSpeed >= MOVING_MPS && !jitter) movingMs += dtMs
+            if (segSpeed >= MOVING_MPS && !jitter) {
+                movingMs += dtMs
+                if (connectedMs != null) {
+                    movingInBreaksMs += carBreaks.sumOf { max(0L, min(b.timeMs, it.endMs) - max(a.timeMs, it.startMs)) }
+                }
+            }
             bands[speedBand(segSpeed * 3.6)] += dtMs
         }
 
-        val durationMs = points.last().timeMs - points.first().timeMs
+        val durationMs = connectedMs ?: (points.last().timeMs - points.first().timeMs)
+        // 平均速度は、切れていた間に走った距離も含むので、その間の時間も含めて求める
         val avgMoving = if (movingMs > 0) distance / (movingMs / 1000.0) else 0.0
         val elevation = Elevation.profile(points)
 
@@ -141,7 +156,7 @@ object DriveStatsCalculator {
             startTimeMs = points.first().timeMs,
             endTimeMs = points.last().timeMs,
             durationMs = durationMs,
-            movingMs = movingMs,
+            movingMs = movingMs - movingInBreaksMs,
             distanceM = distance,
             avgMovingSpeedMps = avgMoving,
             maxSpeedMps = smoothSpeeds.maxOrNull() ?: 0.0,

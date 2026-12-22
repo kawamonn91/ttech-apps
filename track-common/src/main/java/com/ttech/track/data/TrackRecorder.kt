@@ -139,15 +139,17 @@ class TrackRecorder(
      * 記録を終える。出発前・到着後の停止を取り除き(ファイルも書き直す)、残った点を返す。
      * 記録中でなければ null。
      * @param idleMovingMps 「動いている」とみなす速度。null なら、停止の除去はしない
+     * @param endMs これより後の点は捨てる。null なら、すべて残す
      */
-    fun stop(idleMovingMps: Double?): Finished? {
+    fun stop(idleMovingMps: Double?, endMs: Long? = null): Finished? {
         val currentId = id ?: return null
         writer?.close()
         writer = null
         id = null
         val recorded = points.toList()
         reset()
-        val all = if (idleMovingMps != null) IdleTrim.trim(recorded, idleMovingMps) else recorded
+        val kept = if (endMs != null) recorded.filter { it.timeMs <= endMs } else recorded
+        val all = if (idleMovingMps != null) IdleTrim.trim(kept, idleMovingMps) else kept
         if (all.size != recorded.size) {
             files.csvFile(currentId).delete()
             files.openWriter(currentId).use { w -> all.forEach(w::append) }
