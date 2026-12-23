@@ -15,6 +15,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
@@ -41,7 +42,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.ttech.common.share.shareBitmap
 import com.ttech.common.share.shareTextFile
 import com.ttech.driverecord.DriveContainer
 import com.ttech.driverecord.domain.DriveEvent
@@ -71,6 +71,7 @@ fun DetailScreen(container: DriveContainer, id: String, onBack: () -> Unit, onDe
     val summary by produceState<DriveSummary?>(null, id) { value = container.repository.summary(id) }
     val points by produceState<List<TrackPoint>?>(null, id) { value = container.repository.track(id) }
     var confirmDelete by remember { mutableStateOf(false) }
+    var sharing by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
     // グラフをなぞっている位置(地図に印を出す)や、イベントを選んだ位置
@@ -100,7 +101,10 @@ fun DetailScreen(container: DriveContainer, id: String, onBack: () -> Unit, onDe
             TopAppBar(
                 title = { Text(Format.date(s.startTimeMs)) },
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "戻る") } },
-                actions = { IconButton(onClick = { confirmDelete = true }) { Icon(Icons.Filled.Delete, contentDescription = "削除") } },
+                actions = {
+                    IconButton(onClick = { sharing = true }) { Icon(Icons.Filled.Share, contentDescription = "SNSで共有") }
+                    IconButton(onClick = { confirmDelete = true }) { Icon(Icons.Filled.Delete, contentDescription = "削除") }
+                },
             )
         }
         item {
@@ -157,18 +161,7 @@ fun DetailScreen(container: DriveContainer, id: String, onBack: () -> Unit, onDe
         item {
             Column(Modifier.padding(horizontal = 16.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 message?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
-                Button(
-                    enabled = !busy,
-                    modifier = Modifier.fillMaxWidth(),
-                    onClick = {
-                        busy = true
-                        scope.launch {
-                            val result = container.images.render(s, pts, settings.mapStyleDark)
-                            busy = false
-                            if (result == null) message = "画像を作れませんでした" else shareBitmap(context, result.bitmap, "drive-${s.id}.png", "ルートの画像を共有")
-                        }
-                    },
-                ) { Text(if (busy) "画像を作っています…" else "ルートの画像を共有") }
+                Button(modifier = Modifier.fillMaxWidth(), onClick = { sharing = true }) { Text("SNSで共有") }
                 OutlinedButton(
                     modifier = Modifier.fillMaxWidth(),
                     onClick = { shareTextFile(context, Export.gpx("ドライブ ${Format.dateTime(s.startTimeMs)}", pts, "T-tech ドライブ記録"), "drive-${s.id}.gpx", "application/gpx+xml", "GPXを書き出す") },
@@ -178,6 +171,7 @@ fun DetailScreen(container: DriveContainer, id: String, onBack: () -> Unit, onDe
                     onClick = { shareTextFile(context, Export.csv(pts), "drive-${s.id}.csv", "text/csv", "CSVを書き出す") },
                 ) { Text("CSVで書き出す(全データ)") }
                 OutlinedButton(
+                    enabled = !busy,
                     modifier = Modifier.fillMaxWidth(),
                     onClick = {
                         scope.launch {
@@ -191,6 +185,8 @@ fun DetailScreen(container: DriveContainer, id: String, onBack: () -> Unit, onDe
             }
         }
     }
+
+    if (sharing) ShareSheet(container, s, pts, settings.mapStyleDark, onDismiss = { sharing = false })
 
     if (confirmDelete) {
         ConfirmDialog(
