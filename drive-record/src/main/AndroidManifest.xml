@@ -21,6 +21,16 @@
 
     <uses-feature android:name="android.hardware.location.gps" android:required="false" />
 
+    <!-- 共有の画面に、端末に入っている SNS だけをボタンで出すため(share/SnsShare.kt の Sns と合わせる) -->
+    <queries>
+        <package android:name="com.twitter.android" />
+        <package android:name="jp.naver.line.android" />
+        <package android:name="com.instagram.android" />
+        <package android:name="com.facebook.katana" />
+        <package android:name="com.instagram.barcelona" />
+        <package android:name="xyz.blueskyweb.app" />
+    </queries>
+
     <!-- 走行の位置情報は、端末のバックアップ(クラウド・ADB)には含めない。書き出したいときはアプリのGPX/CSV出力を使う -->
     <application
         android:name=".DriveApplication"
