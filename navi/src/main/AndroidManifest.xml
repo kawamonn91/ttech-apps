@@ -17,6 +17,7 @@
 
     <!-- 車の画面(Android Auto)でナビの画面(地図・案内)を出すための権限。宣言が無いと、車のホストに候補として出ない -->
     <uses-permission android:name="androidx.car.app.NAVIGATION_TEMPLATES" />
+    <uses-permission android:name="androidx.car.app.ACCESS_SURFACE" />
 
     <!-- 目的地・現在地・走行の情報は、端末のバックアップ(クラウド・ADB)には含めない -->
     <application
@@ -29,6 +30,9 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.Navi">
 
+        <meta-data
+            android:name="com.google.android.gms.car.application"
+            android:resource="@xml/automotive_app_desc" />
         <meta-data android:name="androidx.car.app.minCarApiLevel" android:value="1" />
 
         <activity
@@ -49,8 +53,8 @@
             android:foregroundServiceType="location" />
 
         <!--
-            Android Auto(車の画面)にナビ画面を出す入り口。Google Playを通さない配布なので、
-            車のホスト側で「不明な発信元を許可」の設定をしないと車には出ない(実車・DHUどちらも共通)。
+            Android Auto(車の画面)にナビ画面を出す入り口。テンプレート系のアプリは実車では
+            Google Play 経由でのインストールが必要（開発・個人利用は Google Play Console の内部テスト等、または DHU を使用）。
         -->
         <service
             android:name=".car.NaviCarAppService"
