@@ -3,11 +3,13 @@ package com.ttech.navi.car
 import androidx.car.app.CarContext
 import androidx.car.app.CarToast
 import androidx.car.app.Screen
+import androidx.car.app.constraints.ConstraintManager
 import androidx.car.app.model.Action
 import androidx.car.app.model.ItemList
 import androidx.car.app.model.ListTemplate
 import androidx.car.app.model.Row
 import androidx.car.app.model.Template
+import androidx.car.app.versioning.CarAppApiLevels
 import androidx.lifecycle.lifecycleScope
 import com.ttech.navi.NaviContainer
 import com.ttech.navi.data.CurrentLocation
@@ -50,27 +52,17 @@ class CarHomeScreen(carContext: CarContext, private val container: NaviContainer
         }
     }
 
-    override fun onGetTemplate(): Template {
-        val list = ItemList.Builder().apply {
-            setNoItemsMessage("最近の行き先がありません。スマホでアプリを開いて、行き先を検索してください")
-            for (place in recents) {
-                addItem(
-                    Row.Builder()
-                        .setTitle(place.name)
-                        .apply { if (place.detail.isNotEmpty()) addText(place.detail) }
-                        .setEnabled(!starting)
-                        .setOnClickListener { start(place) }
-                        .build(),
-                )
-            }
-        }.build()
-        return ListTemplate.Builder()
-            .setTitle("先読みナビ")
-            .setHeaderAction(Action.APP_ICON)
-            .setLoading(starting)
-            .setSingleList(list)
-            .build()
-    }
+    override fun onGetTemplate(): Template = buildCarHomeTemplate(recents, starting, listLimit(), ::start)
+
+    private fun listLimit(): Int = runCatching {
+        if (carContext.carAppApiLevel >= CarAppApiLevels.LEVEL_2) {
+            carContext.getCarService(ConstraintManager::class.java)
+                .getContentLimit(ConstraintManager.CONTENT_LIMIT_TYPE_LIST)
+                .coerceAtLeast(1)
+        } else {
+            DEFAULT_LIST_LIMIT
+        }
+    }.getOrDefault(DEFAULT_LIST_LIMIT)
 
     private fun start(place: Place) {
         if (starting) return
@@ -97,4 +89,34 @@ class CarHomeScreen(carContext: CarContext, private val container: NaviContainer
             }
         }
     }
+}
+
+private const val DEFAULT_LIST_LIMIT = 6
+
+/** Android Auto はローディング中にリストを同時に渡せないため、状態に応じて組み立てを分ける */
+internal fun buildCarHomeTemplate(
+    recents: List<Place>,
+    starting: Boolean,
+    maxItems: Int,
+    onSelect: (Place) -> Unit,
+): ListTemplate {
+    val builder = ListTemplate.Builder()
+        .setTitle("先読みナビ")
+        .setHeaderAction(Action.APP_ICON)
+    if (starting) {
+        return builder.setLoading(true).build()
+    }
+    val list = ItemList.Builder().apply {
+        setNoItemsMessage("最近の行き先がありません。スマホでアプリを開いて、行き先を検索してください")
+        for (place in recents.take(maxItems.coerceAtLeast(1))) {
+            addItem(
+                Row.Builder()
+                    .setTitle(place.name)
+                    .apply { if (place.detail.isNotEmpty()) addText(place.detail) }
+                    .setOnClickListener { onSelect(place) }
+                    .build(),
+            )
+        }
+    }.build()
+    return builder.setSingleList(list).build()
 }

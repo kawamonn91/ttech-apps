@@ -49,6 +49,16 @@ internal fun carManeuverType(m: Maneuver?): Int {
     }
 }
 
+/** Android Auto 用の Maneuver を生成する（環状交差点は出口番号 1 以上が必須） */
+internal fun buildCarManeuver(m: Maneuver?): CarManeuver {
+    val type = carManeuverType(m)
+    val builder = CarManeuver.Builder(type)
+    if (type == CarManeuver.TYPE_ROUNDABOUT_ENTER_AND_EXIT_CW) {
+        builder.setRoundaboutExitNumber(1)
+    }
+    return builder.build()
+}
+
 /** ドメインの距離(m)を、車の画面の単位付き距離に変える(1km未満はメートル、それ以上は小数1桁のキロ) */
 internal fun carDistance(m: Double): Distance {
     val v = m.coerceAtLeast(0.0)

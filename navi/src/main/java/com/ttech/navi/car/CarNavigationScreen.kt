@@ -15,7 +15,6 @@ import androidx.car.app.navigation.model.RoutingInfo
 import androidx.car.app.navigation.model.Step
 import androidx.car.app.navigation.model.Trip
 import androidx.car.app.navigation.model.TravelEstimate
-import androidx.car.app.navigation.model.Maneuver as CarManeuver
 import androidx.lifecycle.lifecycleScope
 import com.ttech.navi.NaviContainer
 import com.ttech.navi.domain.Phrases
@@ -98,7 +97,7 @@ class CarNavigationScreen(carContext: CarContext, private val container: NaviCon
         if (next == null || distToNext == null) return RoutingInfo.Builder().setLoading(true).build()
 
         val currentStep = Step.Builder(Phrases.maneuverShort(next))
-            .setManeuver(CarManeuver.Builder(carManeuverType(next)).build())
+            .setManeuver(buildCarManeuver(next))
             .apply { if (next.roadName.isNotEmpty()) setRoad(next.roadName) }
             .build()
         val routingInfo = RoutingInfo.Builder().setCurrentStep(currentStep, carDistance(distToNext))
@@ -107,7 +106,7 @@ class CarNavigationScreen(carContext: CarContext, private val container: NaviCon
         val after = view.afterNext
         val gap = view.gapM
         if (after != null && gap != null && gap <= 2000.0) {
-            routingInfo.setNextStep(Step.Builder(Phrases.maneuverShort(after)).setManeuver(CarManeuver.Builder(carManeuverType(after)).build()).build())
+            routingInfo.setNextStep(Step.Builder(Phrases.maneuverShort(after)).setManeuver(buildCarManeuver(after)).build())
         }
         return routingInfo.build()
     }
