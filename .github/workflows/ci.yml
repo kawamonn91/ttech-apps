@@ -5,6 +5,8 @@ name: CI
 on:
   push:
     branches: [main]
+  # Dependabot の自動マージのあとに、main で流す（dependabot-auto-merge.yml）
+  workflow_dispatch:
   pull_request:
     branches: [main]
 
@@ -31,6 +33,7 @@ jobs:
           GUARD_BASE_REF: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || 'HEAD~1' }}
         run: |
           python3 .github/scripts/repo-guard.py --self-test
+          python3 .github/scripts/dependabot-auto-merge.py --self-test
           python3 .github/scripts/repo-guard.py --check-actions-sha --check-secrets --public-repo \
             --check-agents-max-chars 2500 --check-exec gradlew tools/set-release-secrets.sh
           bash tools/changed-modules.sh --self-test
