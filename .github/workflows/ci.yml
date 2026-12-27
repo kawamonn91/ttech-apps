@@ -40,7 +40,7 @@ jobs:
         env:
           BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
         run: |
-          tasks="$(bash tools/changed-modules.sh "$BASE" | awk '{printf ":%s:testDebugUnitTest :%s:assembleDebug ", $1, $1}')"
+          tasks="$(bash tools/changed-modules.sh "$BASE" | awk '{printf ":%s:testDebugUnitTest :%s:lintDebug :%s:assembleDebug ", $1, $1, $1}')"
           echo "対象: ${tasks:-（なし）}"
           echo "tasks=$tasks" >> "$GITHUB_OUTPUT"
 
