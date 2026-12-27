@@ -158,6 +158,11 @@ jobs:
           cp "$apk" "dist/$APK_NAME-$VERSION.apk"
           (cd dist && sha256sum * > SHA256SUMS && cat SHA256SUMS)
 
+      - name: 署名鍵を消す
+        if: always()
+        run: |
+          if [ -f "$RUNNER_TEMP/secret-files.txt" ]; then xargs -r rm -f < "$RUNNER_TEMP/secret-files.txt"; fi
+
       # 自動公開のときだけ: raspi1 は aapt2 を動かせないので、ここ（Android SDK のある CD）で APK を検査して、
       # 結果と更新内容を auto-publish.json に入れる。raspi1 は APK の SHA-256 を照らし合わせてから使う
       - name: APK の検査の仕組み（T-tech Store の workers/scan）を取ってくる
@@ -165,6 +170,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: kawamonn91/ttech-store
+          ref: 1e5fc9af5c66d467e70df2fcf7ba86f8d70c2f74 # main (2026-12-27)
           path: .store
           sparse-checkout: workers/scan
           persist-credentials: false
@@ -207,8 +213,3 @@ jobs:
             note="署名済みのリリース版（コミット $sha）。T-tech Store への公開は AGENTS.md の手順で行う。"
           fi
           gh release create "$TAG" dist/* --target "$sha" --title "$APP $VERSION" --notes "$note"
-
-      - name: 署名鍵を消す
-        if: always()
-        run: |
-          if [ -f "$RUNNER_TEMP/secret-files.txt" ]; then xargs -r rm -f < "$RUNNER_TEMP/secret-files.txt"; fi
