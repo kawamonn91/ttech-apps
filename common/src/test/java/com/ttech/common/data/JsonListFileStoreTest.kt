@@ -60,10 +60,10 @@ class JsonListFileStoreTest {
             )
             store2.load()
             assertEquals(listOf("x", "y"), store2.items.value)
-            // 2 回目の load は上書きせず冪等
+            // 2 回目の load は最新ファイル内容を再読み込みする
             file2.writeText("[changed]")
             store2.load()
-            assertEquals(listOf("x", "y"), store2.items.value)
+            assertEquals(listOf("changed"), store2.items.value)
         } finally {
             dir.deleteRecursively()
         }
