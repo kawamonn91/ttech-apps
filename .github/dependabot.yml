@@ -1,10 +1,22 @@
+# マイナー・パッチ更新はまとめて1本の PR にし、CI が通れば自動でマージする（dependabot-auto-merge.yml）。メジャー更新は人がマージする。
+# 公開から7日たった版だけを取り込む（乗っ取られた版を避けるため。脆弱性の修正は待たない）
 version: 2
 updates:
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      actions:
+        update-types: [minor, patch]
   - package-ecosystem: gradle
     directory: /
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      apps:
+        update-types: [minor, patch]
