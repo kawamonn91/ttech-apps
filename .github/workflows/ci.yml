@@ -52,13 +52,8 @@ jobs:
       - uses: gradle/actions/setup-gradle@3f5f9adaf7d9fecd50b5935e54106014257a94e6 # v6.4.0
         if: steps.changes.outputs.tasks != ''
 
-      # setup-android は使わず、ランナーにある素の sdkmanager を使う（compileSdk 37 の別名フォルダも作る）
-      - name: Android SDK（compileSdk 37）の準備
+      - uses: ./.github/actions/setup-android-sdk
         if: steps.changes.outputs.tasks != ''
-        run: |
-          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" "build-tools;37.0.0"
-          [ -d "$ANDROID_HOME/platforms/android-37" ] || cp -r "$ANDROID_HOME/platforms/android-37.0" "$ANDROID_HOME/platforms/android-37"
 
       - name: 単体テストとビルド
         if: steps.changes.outputs.tasks != ''
